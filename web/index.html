@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f1720">
+<title>Часовник</title>
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--text:#16202b;--muted:#66707c;--line:#e2e6eb;--accent:#1677d2;--accent-soft:#e6f0fb;--danger:#d23b3b;--danger-soft:#fbeaea}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1720;--card:#18222d;--text:#e8edf2;--muted:#94a0ad;--line:#2a3643;--accent:#4ea3f0;--accent-soft:#1d3247;--danger:#ff6b6b;--danger-soft:#3a2024}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:8px 0 4px}
+h2{font-size:1rem;margin:22px 0 10px;display:flex;justify-content:space-between;align-items:baseline}
+h2 small{color:var(--muted);font-weight:400}
+.sub{color:var(--muted);font-size:.9rem;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.card.live{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.label{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.badge{font-size:.75rem;background:var(--accent);color:#fff;border-radius:99px;padding:2px 8px;display:none}
+.live .badge{display:inline-block}
+.city{font-size:1.25rem;font-weight:600;margin-top:6px}
+.country{color:var(--muted);font-size:.9rem}
+.big{display:flex;gap:18px;align-items:baseline;margin:10px 0 4px}
+.time{font-size:2.2rem;font-weight:700;font-variant-numeric:tabular-nums}
+.temp{font-size:1.5rem;font-weight:600}
+.date{color:var(--muted);font-size:.9rem}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{font:inherit;border:0;border-radius:10px;padding:9px 14px;background:var(--accent-soft);color:var(--accent);font-weight:600;cursor:pointer}
+button.primary{background:var(--accent);color:#fff}
+button.danger{background:var(--danger-soft);color:var(--danger)}
+button:disabled{opacity:.4;cursor:default}
+[hidden]{display:none!important}
+.sub.row{margin-bottom:16px}
+button.small{padding:6px 12px;font-size:.85rem}
+#login input[type=text],#login input[type=password],#cloudSection input[type=text],#cloudSection input[type=password]{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);margin-top:8px}
+#login .switch{margin-top:12px}
+input[type=search]{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
+.search{margin-top:12px;display:none}
+.search.open{display:block}
+.results{list-style:none;padding:0;margin:8px 0 0}
+.results li{padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-top:6px;cursor:pointer}
+.results li:hover{border-color:var(--accent)}
+.results small{color:var(--muted)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.seg button{background:var(--bg);color:var(--text);border:1px solid var(--line)}
+.seg button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.seg .prev{display:block;margin:2px auto 6px;width:84px;padding:6px 0;border-radius:6px;font-weight:700;font-variant-numeric:tabular-nums;border:1px solid #2c3e50}
+.prev.dark{background:#000;color:#3fc9ff}
+.prev.light{background:#3fc9ff;color:#000}
+.rot{margin-top:12px;display:none}
+.rot.open{display:block}
+input[type=range]{width:100%}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
+.switch + .switch{margin-top:14px}
+.switch small{display:block;color:var(--muted);font-size:.85rem}
+input.tg{appearance:none;-webkit-appearance:none;flex:none;width:48px;height:28px;border-radius:99px;background:var(--line);position:relative;cursor:pointer;transition:background .2s;margin:0}
+input.tg::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}
+input.tg:checked{background:var(--accent)}
+input.tg:checked::after{left:23px}
+.wx{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:.95rem}
+.wx-ico{font-size:1.4rem;line-height:1}
+.switch.view{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.shield{display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.shield b{display:block}
+.on-dot{flex:none;width:10px;height:10px;border-radius:50%;background:#2fb36b;margin-top:6px}
+.hint{color:var(--muted);font-size:.85rem;margin-top:8px}
+.msg{color:var(--muted);font-size:.9rem;min-height:1.3em;margin-top:6px}
+.err{color:var(--danger)}
+.add{border-style:dashed}
+footer{color:var(--muted);font-size:.8rem;text-align:center;margin:8px 0 24px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Часовник</h1>
+  <div class="sub row"><span id="status">Зареждане…</span><button id="logout" class="small" hidden>Изход</button></div>
+
+  <!-- cloud mode (GitHub Pages): sign in to the MQTT broker -->
+  <div class="card" id="login" hidden>
+    <div class="label">Вход в облака</div>
+    <p class="hint">Данните за EMQX Cloud (потребителят за приложението). Пазят се само в този браузър.</p>
+    <input type="text" id="lgHost" placeholder="Адрес, напр. abc123.ala.eu-central-1.emqxsl.com" autocomplete="url" spellcheck="false">
+    <input type="text" id="lgUser" placeholder="Потребител" autocomplete="username" spellcheck="false">
+    <input type="password" id="lgPass" placeholder="Парола" autocomplete="current-password">
+    <label class="switch"><span>Запомни на това устройство</span><input type="checkbox" class="tg" id="lgRemember" checked></label>
+    <div class="actions"><button class="primary" id="lgGo">Вход</button></div>
+    <div class="msg" id="lgMsg"></div>
+  </div>
+
+  <div id="app">
+  <div class="card">
+    <div class="label">Какво да показва екранът</div>
+    <div class="seg" id="modes">
+      <button data-rotate="0">Един екран</button>
+      <button data-rotate="1">Редуване</button>
+    </div>
+    <div class="hint" id="modeHint"></div>
+    <div class="rot" id="rot">
+      <div class="row"><span>Смяна на всеки</span><b id="rotVal">10 сек</b></div>
+      <input type="range" id="rotate" min="3" max="60" step="1">
+    </div>
+  </div>
+
+  <h2>Екрани <small id="count"></small></h2>
+  <div id="screens"></div>
+
+  <div class="card add" id="addCard">
+    <button class="primary" id="addBtn">+ Добави екран</button>
+    <div class="search" id="addSearch">
+      <div class="row">
+        <input type="search" placeholder="Град за новия екран, напр. Paris">
+        <button class="primary go">Търси</button>
+      </div>
+      <ul class="results"></ul>
+      <div class="msg"></div>
+    </div>
+    <div class="hint" id="addHint"></div>
+  </div>
+
+  <h2>Изглед</h2>
+  <div class="card">
+    <div class="label">Тема на екрана</div>
+    <div class="seg" id="themes">
+      <button data-light="0"><span class="prev dark">12:34</span>Тъмна</button>
+      <button data-light="1"><span class="prev light">12:34</span>Светла</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <label class="switch">
+      <span>12-часов формат<small id="h12Hint">Сега: 24-часов (18:45)</small></span>
+      <input type="checkbox" class="tg" id="h12">
+    </label>
+    <label class="switch">
+      <span>Затъмняване нощем<small>23:00–07:00, екранът минава на тъмна тема</small></span>
+      <input type="checkbox" class="tg" id="dim">
+    </label>
+    <div class="shield">
+      <span class="on-dot"></span>
+      <span><b>Защита от прегаряне: включена</b><small class="hint" style="margin:0">На всеки 3 минути картината се измества с 1–2 пиксела, за да не светят едни и същи точки постоянно.</small></span>
+    </div>
+  </div>
+
+  <!-- local mode only: the clock's own link to the cloud -->
+  <div id="cloudSection" hidden>
+    <h2>Управление отвсякъде</h2>
+    <div class="card">
+      <label class="switch">
+        <span>Облачна връзка<small id="clStatus">изключена</small></span>
+        <input type="checkbox" class="tg" id="clEnabled">
+      </label>
+      <p class="hint">EMQX Cloud: адресът на кластера и потребителят <b>за часовника</b>. Паролата остава само в часовника.</p>
+      <input type="text" id="clHost" placeholder="Адрес, напр. abc123.ala.eu-central-1.emqxsl.com" spellcheck="false">
+      <input type="text" id="clUser" placeholder="Потребител за часовника" spellcheck="false" autocomplete="off">
+      <input type="password" id="clPass" placeholder="Парола" autocomplete="new-password">
+      <div class="actions"><button class="primary" id="clSave">Запази</button></div>
+      <div class="msg" id="clMsg"></div>
+    </div>
+  </div>
+  </div>
+
+  <footer>Бутонът на часовника: кратко натискане показва следващия екран, задържане 3 сек отваря Wi-Fi настройката.</footer>
+</main>
+
+<template id="screenTpl">
+  <div class="card">
+    <div class="row"><span class="label"></span><span class="badge">на екрана</span></div>
+    <div class="city"></div>
+    <div class="country"></div>
+    <div class="big"><span class="time">--:--</span><span class="temp">-- °C</span></div>
+    <div class="date"></div>
+    <div class="wx"><span class="wx-ico"></span><span class="wx-desc"></span></div>
+    <label class="switch view">
+      <span>Показвай времето<small class="view-hint"></small></span>
+      <input type="checkbox" class="tg wv">
+    </label>
+    <div class="actions">
+      <button class="show">Покажи</button>
+      <button class="change">Смени града</button>
+      <button class="danger del">Изтрий</button>
+    </div>
+    <div class="search">
+      <div class="row">
+        <input type="search" placeholder="Напиши град, напр. Paris или Варна">
+        <button class="primary go">Търси</button>
+      </div>
+      <ul class="results"></ul>
+      <div class="msg"></div>
+    </div>
+  </div>
+</template>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+let state = null, rotateTimer = null, busy = false;
+
+// Two ways to reach the clock:
+//  - local: this page is served by the clock itself (http://<clock IP>/) -> plain HTTP API
+//  - cloud: this page is on GitHub Pages (https) -> MQTT over secure WebSocket via the broker
+const CLOUD = location.protocol === 'https:';
+const MQTT_JS = 'https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js';
+const MQTT_JS_SRI = 'sha384-u4uqeACkFcoKl57rBQJHVGDd1pqhW4w8X3WjTu1ZksPdxoLqdt34jpoNkJisE25W';
+const T = {state: 'weatherclock/state', online: 'weatherclock/online', cmd: 'weatherclock/cmd', reply: 'weatherclock/reply'};
+const OPS = {'/api/settings': 'settings', '/api/city': 'city', '/api/screen/add': 'add', '/api/screen/delete': 'delete', '/api/screen/view': 'view'};
+let mq = null, cloudState = null, clockOnline = null;
+const pending = {};      // rid -> {resolve, reject, timer}
+let stateWaiters = [];   // resolved on the next state message
+
+async function api(path, body) {
+  if (CLOUD) return cloudApi(path, body);
+  const r = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+function cloudApi(path, body) {
+  if (!body) {
+    if (!cloudState) return Promise.reject(new Error('no state yet'));
+    return Promise.resolve(cloudState);
+  }
+  if (!mq || !mq.connected) return Promise.reject(new Error('not connected'));
+  const rid = Math.random().toString(36).slice(2, 10);
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { delete pending[rid]; reject(new Error('timeout')); }, 15000);
+    pending[rid] = {resolve, reject, timer};
+    mq.publish(T.cmd, JSON.stringify({rid, op: OPS[path], ...body}), {qos: 1});
+  });
+}
+
+function onCloudMessage(topic, payload) {
+  const text = payload.toString();
+  if (topic === T.online) { clockOnline = text === '1'; render(); return; }
+  let msg;
+  try { msg = JSON.parse(text); } catch (e) { return; }
+  if (topic === T.state) {
+    cloudState = msg;
+    const waiters = stateWaiters; stateWaiters = [];
+    waiters.forEach(w => w(msg));
+    if (!busy) { state = msg; render(); }
+  } else if (topic === T.reply && pending[msg.rid]) {
+    const p = pending[msg.rid];
+    delete pending[msg.rid];
+    clearTimeout(p.timer);
+    if (!msg.ok) return p.reject(new Error(msg.error || 'error'));
+    // the clock publishes its new state right after the reply
+    const t = setTimeout(() => p.resolve(cloudState), 4000);
+    stateWaiters.push(s => { clearTimeout(t); p.resolve(s); });
+  }
+}
+
+function loadScript(src, integrity) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src; s.integrity = integrity; s.crossOrigin = 'anonymous';
+    s.onload = resolve; s.onerror = () => reject(new Error('script'));
+    document.head.appendChild(s);
+  });
+}
+
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem('wc-cloud') || sessionStorage.getItem('wc-cloud') || 'null'); } catch (e) { return null; } },
+  set(v, remember) { try { (remember ? localStorage : sessionStorage).setItem('wc-cloud', JSON.stringify(v)); } catch (e) {} },
+  clear() { try { localStorage.removeItem('wc-cloud'); sessionStorage.removeItem('wc-cloud'); } catch (e) {} },
+};
+
+function showLogin(message) {
+  $('#login').hidden = false;
+  $('#app').hidden = true;
+  $('#logout').hidden = true;
+  $('#status').textContent = 'Управление през облака';
+  $('#lgMsg').className = message ? 'msg err' : 'msg';
+  $('#lgMsg').textContent = message || '';
+  const saved = store.get();
+  if (saved) { $('#lgHost').value = saved.host; $('#lgUser').value = saved.user; }
+}
+
+async function cloudConnect(creds, remember) {
+  $('#lgMsg').className = 'msg';
+  $('#lgMsg').textContent = 'Свързване…';
+  try { if (!window.mqtt) await loadScript(MQTT_JS, MQTT_JS_SRI); }
+  catch (e) { return showLogin('Не успях да заредя библиотеката. Има ли интернет?'); }
+  // "host" or "host:port"; EMQX Cloud uses 8084 for secure WebSocket
+  const m = creds.host.trim().replace(/^(wss?|mqtts?|https?):\/\//, '').match(/^([^:/]+)(?::(\d+))?/) || [];
+  const host = m[1] || '', port = m[2] || '8084';
+  if (mq) { mq.end(true); mq = null; }
+  const client = mqtt.connect('wss://' + host + ':' + port + '/mqtt', {
+    username: creds.user.trim(), password: creds.pass,
+    clientId: 'wc-app-' + Math.random().toString(16).slice(2, 10),
+    reconnectPeriod: 4000, connectTimeout: 12000, clean: true,
+  });
+  mq = client;
+  let first = true;
+  client.on('connect', () => {
+    first = false;
+    store.set({host: port === '8084' ? host : host + ':' + port, user: creds.user.trim(), pass: creds.pass}, remember);
+    client.subscribe([T.state, T.online, T.reply], {qos: 1});
+    $('#login').hidden = true;
+    $('#app').hidden = false;
+    $('#logout').hidden = false;
+    render();
+  });
+  client.on('message', onCloudMessage);
+  client.on('error', err => {
+    if (first || /auth|password|Not authorized/i.test(err.message)) {
+      client.end(true);
+      showLogin(/auth|password|Not authorized/i.test(err.message) ? 'Грешен потребител или парола.' : 'Не успях да се свържа: ' + err.message);
+    }
+  });
+  client.on('offline', () => { if (!first) $('#status').textContent = 'Няма връзка с облака, опитвам отново…'; });
+}
+
+function statusText() {
+  if (!CLOUD) return 'Свързан с часовника · ' + state.ip + (state.cloud === 'connected' ? ' · облак: свързан' : '');
+  if (clockOnline === false) return 'Часовникът е офлайн (последно известно състояние)';
+  return 'Свързан през облака';
+}
+
+// search box shared by "change city" and "add screen"; onPick(city) is called with the chosen result
+function wireSearch(box, onPick) {
+  const input = $('input', box), list = $('.results', box), msg = $('.msg', box);
+  const go = async () => {
+    const q = input.value.trim();
+    list.innerHTML = '';
+    msg.className = 'msg';
+    if (!q) return;
+    msg.textContent = 'Търсене…';
+    try {
+      const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=8&language=bg&format=json&name=' + encodeURIComponent(q));
+      const res = (await r.json()).results || [];
+      msg.textContent = res.length ? 'Избери града:' : 'Няма намерени градове.';
+      for (const c of res) {
+        const li = document.createElement('li');
+        li.innerHTML = '<b></b><br><small></small>';
+        li.querySelector('b').textContent = c.name;
+        li.querySelector('small').textContent = [c.admin1, c.country].filter(Boolean).join(', ');
+        li.onclick = async () => {
+          msg.className = 'msg';
+          msg.textContent = 'Записване в часовника…';
+          try {
+            await onPick({name: c.name, country: c.country || '', lat: c.latitude, lon: c.longitude});
+            list.innerHTML = ''; input.value = ''; msg.textContent = '';
+            box.classList.remove('open');
+          } catch (e) { msg.className = 'msg err'; msg.textContent = 'Часовникът не отговори. Опитай пак.'; }
+        };
+        list.appendChild(li);
+      }
+    } catch (e) {
+      msg.className = 'msg err';
+      msg.textContent = 'Търсенето не успя. Има ли интернет телефонът/компютърът?';
+    }
+  };
+  $('.go', box).onclick = go;
+  input.onkeydown = e => { if (e.key === 'Enter') go(); };
+}
+
+function toggleSearch(box) {
+  box.classList.toggle('open');
+  if (box.classList.contains('open')) $('input', box).focus();
+}
+
+async function act(fn) {
+  busy = true;
+  try { state = await fn(); render(); } catch (e) { alert('Часовникът не отговори. Опитай пак.'); }
+  busy = false;
+}
+
+// same groups as the icons drawn on the clock
+function weatherEmoji(code, day) {
+  if (code === undefined || code < 0) return '❔';
+  if (code <= 1) return day ? '☀️' : '🌙';
+  if (code === 2) return day ? '⛅' : '☁️';
+  if (code === 3) return '☁️';
+  if (code === 45 || code === 48) return '🌫️';
+  if (code >= 51 && code <= 57) return '🌦️';
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return '🌧️';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return '❄️';
+  if (code >= 95) return '⛈️';
+  return '☁️';
+}
+
+function buildScreens(n) {
+  const box = $('#screens');
+  box.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const card = $('#screenTpl').content.firstElementChild.cloneNode(true);
+    card.id = 'scr' + i;
+    $('.label', card).textContent = 'Екран ' + (i + 1);
+    const search = $('.search', card);
+    wireSearch(search, async c => { state = await api('/api/city', {slot: i, ...c}); render(); });
+    $('.change', card).onclick = () => toggleSearch(search);
+    $('.wv', card).onchange = e => act(() => api('/api/screen/view', {slot: i, weather: e.target.checked}));
+    $('.show', card).onclick =() => act(() => api('/api/settings', {fixed: i, rotate: false}));
+    $('.del', card).onclick = () => {
+      const name = state.screens[i] ? state.screens[i].name : '';
+      if (confirm('Да изтрия ли Екран ' + (i + 1) + (name ? ' (' + name + ')' : '') + '?'))
+        act(() => api('/api/screen/delete', {slot: i}));
+    };
+    box.appendChild(card);
+  }
+}
+
+function render() {
+  if (!state) return;
+  const n = state.screens.length;
+  $('#status').textContent = statusText();
+  $('#count').textContent = n + ' от ' + state.max;
+  if (document.querySelectorAll('#screens > .card').length !== n) buildScreens(n);
+
+  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', (b.dataset.rotate === '1') === state.rotate));
+  $('#rot').classList.toggle('open', state.rotate);
+  $('#modeHint').textContent = state.rotate
+    ? (n > 1 ? 'Всички ' + n + ' екрана се показват един след друг.' : 'Има само един екран, добави още, за да се редуват.')
+    : 'Показва се Екран ' + (state.fixed + 1) + '. Натисни „Покажи“ на друг екран, за да го смениш.';
+  if (document.activeElement !== $('#rotate')) $('#rotate').value = state.rotateSec;
+  $('#rotVal').textContent = $('#rotate').value + ' сек';
+
+  state.screens.forEach((c, i) => {
+    const card = $('#scr' + i);
+    card.classList.toggle('live', state.screen === i);
+    $('.city', card).textContent = c.name;
+    $('.country', card).textContent = c.country || '';
+    $('.time', card).textContent = c.time || '--:--';
+    $('.temp', card).textContent = (c.temp !== undefined ? Math.round(c.temp) : '--') + ' °C';
+    $('.date', card).textContent = c.date || '';
+    $('.wx-ico', card).textContent = weatherEmoji(c.code, c.day);
+    $('.wx-desc', card).textContent = c.desc || '';
+    $('.wv', card).checked = !!c.weather;
+    $('.view-hint', card).textContent = c.weather
+      ? 'На екрана: иконка и температура, часът е горе'
+      : 'На екрана: голям часовник (по подразбиране)';
+    $('.del', card).disabled = n <= 1;
+    $('.del', card).title = n <= 1 ? 'Трябва да има поне един екран' : '';
+    $('.show', card).disabled = !state.rotate && state.fixed === i;
+  });
+
+  const full = n >= state.max;
+  $('#addBtn').disabled = full;
+  $('#addBtn').textContent = full ? 'Максимум ' + state.max + ' екрана' : '+ Добави екран';
+  $('#addHint').textContent = full ? 'Изтрий екран, за да добавиш нов.' : '';
+  if (full) $('#addSearch').classList.remove('open');
+
+  document.querySelectorAll('#themes button').forEach(b => b.classList.toggle('on', (b.dataset.light === '1') === state.light));
+  $('#dim').checked = state.dim;
+  $('#h12').checked = state.h12;
+  const t0 = state.screens[0] && state.screens[0].time;
+  $('#h12Hint').textContent = (state.h12 ? 'Сега: 12-часов с AM/PM' : 'Сега: 24-часов') + (t0 ? ' (' + t0 + ')' : '');
+}
+
+async function refresh() {
+  if (busy) return;
+  if (CLOUD) { if (cloudState) { state = cloudState; render(); } return; } // cloud: state arrives by itself
+  try { state = await api('/api/state'); render(); }
+  catch (e) { $('#status').textContent = 'Няма връзка с часовника…'; }
+}
+
+// ---- local mode: the clock's own cloud link settings
+const CLOUD_STATUS = {off: 'изключена', connecting: 'свързване…', connected: 'свързана ✓', updating: 'обновяване…', 'connection lost': 'връзката прекъсна, опитвам отново…'};
+async function loadCloudCard() {
+  try {
+    const c = await (await fetch('/api/cloud')).json();
+    $('#clEnabled').checked = c.enabled;
+    if (document.activeElement !== $('#clHost')) $('#clHost').value = c.host || '';
+    if (document.activeElement !== $('#clUser')) $('#clUser').value = c.user || '';
+    $('#clPass').placeholder = c.hasPass ? 'Парола (запазена, остави празно)' : 'Парола';
+    $('#clStatus').textContent = CLOUD_STATUS[c.status] || ('грешка: ' + c.status);
+    $('#cloudSection').hidden = false;
+  } catch (e) {}
+}
+async function saveCloudCard(extra) {
+  const body = {enabled: $('#clEnabled').checked, host: $('#clHost').value, user: $('#clUser').value, pass: $('#clPass').value, ...extra};
+  $('#clMsg').className = 'msg';
+  $('#clMsg').textContent = 'Записване…';
+  try {
+    const r = await fetch('/api/cloud', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    if (!r.ok) throw new Error();
+    $('#clPass').value = '';
+    $('#clMsg').textContent = 'Запазено. Часовникът се свързва…';
+    loadCloudCard();
+  } catch (e) { $('#clMsg').className = 'msg err'; $('#clMsg').textContent = 'Часовникът не отговори.'; }
+}
+
+document.querySelectorAll('#modes button').forEach(b => b.onclick = () => act(() => api('/api/settings', {rotate: b.dataset.rotate === '1'})));
+$('#rotate').oninput = () => {
+  $('#rotVal').textContent = $('#rotate').value + ' сек';
+  clearTimeout(rotateTimer);
+  rotateTimer = setTimeout(() => act(() => api('/api/settings', {rotateSec: +$('#rotate').value})), 400);
+};
+document.querySelectorAll('#themes button').forEach(b => b.onclick = () => act(() => api('/api/settings', {light: b.dataset.light === '1'})));
+$('#dim').onchange = () => act(() => api('/api/settings', {dim: $('#dim').checked}));
+$('#h12').onchange = () => act(() => api('/api/settings', {h12: $('#h12').checked}));
+$('#addBtn').onclick = () => toggleSearch($('#addSearch'));
+wireSearch($('#addSearch'), async c => { state = await api('/api/screen/add', c); render(); });
+
+if (CLOUD) {
+  $('#lgGo').onclick = () => cloudConnect({host: $('#lgHost').value, user: $('#lgUser').value, pass: $('#lgPass').value}, $('#lgRemember').checked);
+  $('#lgPass').onkeydown = e => { if (e.key === 'Enter') $('#lgGo').click(); };
+  $('#logout').onclick = () => { store.clear(); if (mq) mq.end(true); mq = null; cloudState = null; $('#lgPass').value = ''; showLogin(); };
+  const saved = store.get();
+  if (saved && saved.pass) { $('#app').hidden = true; cloudConnect(saved, !!localStorage.getItem('wc-cloud')); }
+  else showLogin();
+} else {
+  $('#clSave').onclick = () => saveCloudCard();
+  $('#clEnabled').onchange = () => saveCloudCard();
+  loadCloudCard();
+  setInterval(loadCloudCard, 5000);
+}
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>

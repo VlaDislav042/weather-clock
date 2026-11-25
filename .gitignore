@@ -1,0 +1,7 @@
+# private: password for Wi-Fi updates (copy include/secrets.example.h)
+include/secrets.h
+
+# build output
+.pio/
+*.bin
+__pycache__/
