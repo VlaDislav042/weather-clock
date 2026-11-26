@@ -576,14 +576,185 @@ static void drawCityScreen(uint8_t i) {
   sendFrame();
 }
 
+// ---------------------------------------------------------------- stopwatch + timer
+// Three modes for the whole display: the city clock (default after power-on), a stopwatch
+// and a countdown timer. Both keep counting in the background when another mode is shown.
+enum AppMode : uint8_t { M_CLOCK = 0, M_STOPWATCH = 1, M_TIMER = 2 };
+static const char *MODE_NAMES[3] = {"clock", "stopwatch", "timer"};
+static AppMode appMode = M_CLOCK;
+
+static const uint8_t MAX_LAPS = 5;
+static const unsigned long RING_MS = 60000;           // the finished timer flashes for a minute
+static const uint32_t TIMER_MAX_MS = 24UL * 3600 * 1000;
+
+struct Stopwatch {
+  bool run = false;
+  uint32_t startedAt = 0; // millis() when (re)started
+  uint32_t acc = 0;       // time collected before the last start
+  uint32_t laps[MAX_LAPS] = {0}; // last laps, as total elapsed time, newest last
+  uint8_t lapCount = 0;   // all laps taken (the list keeps the last MAX_LAPS)
+};
+static Stopwatch sw;
+
+struct Timer {
+  uint32_t total = 5UL * 60 * 1000; // set duration
+  uint32_t left = 5UL * 60 * 1000;  // remaining while paused/stopped
+  bool run = false;
+  uint32_t endAt = 0;               // millis() when it reaches zero
+  bool ring = false;
+  uint32_t ringSince = 0;
+};
+static Timer tmr;
+
+static uint32_t swElapsed() { return sw.acc + (sw.run ? millis() - sw.startedAt : 0); }
+
+static uint32_t timerLeft() {
+  if (!tmr.run) return tmr.left;
+  long d = (long)(tmr.endAt - millis());
+  return d > 0 ? (uint32_t)d : 0;
+}
+
+static void swStartStop() {
+  if (sw.run) { sw.acc = swElapsed(); sw.run = false; }
+  else { sw.startedAt = millis(); sw.run = true; }
+}
+
+static void swLap() {
+  if (!sw.run) return;
+  if (sw.lapCount >= MAX_LAPS) memmove(sw.laps, sw.laps + 1, (MAX_LAPS - 1) * sizeof(uint32_t));
+  sw.laps[min<uint8_t>(sw.lapCount, MAX_LAPS - 1)] = swElapsed();
+  sw.lapCount++;
+}
+
+static void swReset() { sw = Stopwatch(); }
+
+static void timerStartPause() {
+  if (tmr.ring) { tmr.ring = false; return; }
+  if (tmr.run) { tmr.left = timerLeft(); tmr.run = false; return; }
+  if (tmr.left == 0) tmr.left = tmr.total; // finished -> start again from the full time
+  tmr.endAt = millis() + tmr.left;
+  tmr.run = true;
+}
+
+static void timerReset() {
+  tmr.run = false;
+  tmr.ring = false;
+  tmr.left = tmr.total;
+}
+
+static void timerSet(uint32_t ms) {
+  tmr.total = constrain(ms, 1000UL, TIMER_MAX_MS);
+  timerReset();
+}
+
+// Called every loop: finish the timer, stop the flashing after a while.
+// Returns true when something changed that the apps should hear about.
+static bool timerTick() {
+  if (tmr.run && timerLeft() == 0) {
+    tmr.run = false;
+    tmr.left = 0;
+    tmr.ring = true;
+    tmr.ringSince = millis();
+    appMode = M_TIMER; // show it even if another mode was on screen
+    Serial.println("Timer finished");
+    return true;
+  }
+  if (tmr.ring && millis() - tmr.ringSince > RING_MS) { tmr.ring = false; return true; }
+  return false;
+}
+
+// "12:34" / "1:02:03" and tenths separately
+static void splitTime(uint32_t ms, char *main, size_t n, int &tenths, bool &hours) {
+  uint32_t s = ms / 1000;
+  tenths = (ms / 100) % 10;
+  hours = s >= 3600;
+  if (hours) snprintf(main, n, "%u:%02u:%02u", (unsigned)(s / 3600), (unsigned)(s / 60 % 60), (unsigned)(s % 60));
+  else snprintf(main, n, "%02u:%02u", (unsigned)(s / 60), (unsigned)(s % 60));
+}
+
+static void drawBigTime(uint32_t ms, bool showTenths, int baseline) {
+  char buf[16];
+  int tenths;
+  bool hours;
+  splitTime(ms, buf, sizeof buf, tenths, hours);
+  oled->setFont(hours ? u8g2_font_logisoso24_tn : u8g2_font_logisoso32_tn);
+  int w = oled->getStrWidth(buf);
+  int wT = 0;
+  char t[4];
+  if (showTenths) {
+    snprintf(t, sizeof t, ".%d", tenths);
+    oled->setFont(u8g2_font_9x15_tr);
+    wT = oled->getStrWidth(t) + 1;
+    oled->setFont(hours ? u8g2_font_logisoso24_tn : u8g2_font_logisoso32_tn);
+  }
+  int x = (128 - (w + wT)) / 2;
+  oled->drawStr(x, baseline, buf);
+  if (showTenths) {
+    oled->setFont(u8g2_font_9x15_tr);
+    oled->drawStr(x + w + 1, baseline, t);
+  }
+}
+
+static void drawStopwatch() {
+  char buf[48];
+  oled->clearBuffer();
+  oled->setFont(u8g2_font_6x13_t_cyrillic);
+  oled->drawUTF8(0, 11, "Хронометър");
+  if (sw.lapCount) {
+    snprintf(buf, sizeof buf, "%u обик.", sw.lapCount);
+    oled->drawUTF8(128 - oled->getUTF8Width(buf), 11, buf);
+  }
+  uint32_t ms = swElapsed();
+  drawBigTime(ms, true, 48);
+
+  oled->setFont(u8g2_font_6x13_t_cyrillic);
+  if (sw.lapCount) { // last lap: its own time
+    uint8_t last = min<uint8_t>(sw.lapCount, MAX_LAPS) - 1;
+    uint32_t prev = last > 0 ? sw.laps[last - 1] : 0;
+    uint32_t split = sw.laps[last] - prev;
+    snprintf(buf, sizeof buf, "Обик. %u: %u:%02u.%u", sw.lapCount, (unsigned)(split / 60000),
+             (unsigned)(split / 1000 % 60), (unsigned)(split / 100 % 10));
+    drawCenteredIn(buf, 63, 128);
+  } else if (!sw.run) {
+    drawCenteredIn(ms ? "Пауза" : "Готов", 63, 128);
+  }
+  sendFrame();
+}
+
+static void drawTimer() {
+  char buf[32];
+  uint32_t left = timerLeft();
+  oled->clearBuffer();
+  oled->setFont(u8g2_font_6x13_t_cyrillic);
+  oled->drawUTF8(0, 11, "Таймер");
+  if (tmr.ring) {
+    drawBigTime(0, false, 46);
+    oled->setFont(u8g2_font_6x13_t_cyrillic);
+    drawCenteredIn("Времето изтече!", 63, 128);
+    sendFrame();
+    return;
+  }
+  if (!tmr.run) {
+    const char *st = left == tmr.total ? "Готов" : (left == 0 ? "Край" : "Пауза");
+    oled->drawUTF8(128 - oled->getUTF8Width(st), 11, st);
+  }
+  drawBigTime(left + 999, false, 46); // round up: shows 00:01 until the very end
+  // progress bar: how much is left
+  oled->drawFrame(4, 55, 120, 7);
+  uint32_t fill = tmr.total ? (uint64_t)116 * left / tmr.total : 0;
+  oled->drawBox(6, 57, fill, 3);
+  sendFrame();
+}
+
 // Brightness and theme. At night (with dimming on) the light theme falls back to dark,
-// so a fully lit screen does not glow in the bedroom.
+// so a fully lit screen does not glow in the bedroom. A finished timer flashes the screen.
 static void updateDisplayStyle() {
   struct tm t;
   bool night = cfg.nightDim && cityTime(0, t) && (t.tm_hour >= 23 || t.tm_hour < 7);
-  int contrast = night ? 1 : 255;
+  int contrast = (night && !tmr.ring) ? 1 : 255;
   if (contrast != lastContrast) { oled->setContrast(contrast); lastContrast = contrast; }
   int invert = (cfg.light && !night) ? 1 : 0;
+  if (tmr.ring && (millis() / 400) % 2) invert ^= 1;
   if (invert != lastInvert) {
     oled->sendF("c", invert ? 0xA7 : 0xA6); // SSD1306: inverse / normal display
     lastInvert = invert;
@@ -729,6 +900,34 @@ static int runCommand(const char *op, JsonDocument &doc, const char *&err) {
     if (doc["weather"]) cfg.weatherMask |= (1 << slot);
     else cfg.weatherMask &= ~(1 << slot);
     saveConfig();
+
+  } else if (!strcmp(op, "mode")) { // {mode: "clock" | "stopwatch" | "timer"}
+    const char *m = doc["mode"] | "";
+    int found = -1;
+    for (int k = 0; k < 3; k++) if (!strcmp(m, MODE_NAMES[k])) found = k;
+    if (found < 0) { err = "bad mode"; return 400; }
+    appMode = (AppMode)found;
+
+  } else if (!strcmp(op, "sw")) { // {action: "start" | "stop" | "toggle" | "lap" | "reset"}
+    const char *a = doc["action"] | "";
+    if (!strcmp(a, "toggle") || (!strcmp(a, "start") && !sw.run) || (!strcmp(a, "stop") && sw.run)) swStartStop();
+    else if (!strcmp(a, "lap")) swLap();
+    else if (!strcmp(a, "reset")) swReset();
+    else if (strcmp(a, "start") && strcmp(a, "stop")) { err = "bad action"; return 400; }
+    appMode = M_STOPWATCH;
+
+  } else if (!strcmp(op, "timer")) { // {action: "set" (sec) | "toggle" | "reset" | "dismiss"}
+    const char *a = doc["action"] | "";
+    if (!strcmp(a, "set")) {
+      if (!doc["sec"].is<long>()) { err = "bad time"; return 400; }
+      long sec = doc["sec"];
+      if (sec < 1 || sec > (long)(TIMER_MAX_MS / 1000)) { err = "bad time"; return 400; }
+      timerSet(sec * 1000UL);
+    } else if (!strcmp(a, "toggle")) timerStartPause();
+    else if (!strcmp(a, "reset")) timerReset();
+    else if (!strcmp(a, "dismiss")) tmr.ring = false;
+    else { err = "bad action"; return 400; }
+    appMode = M_TIMER;
 
   } else {
     err = "unknown command";
@@ -905,6 +1104,18 @@ static void buildState(JsonDocument &doc) {
   doc["screen"] = shownScreen;
   doc["ip"] = WiFi.localIP().toString();
   doc["cloud"] = cloudStatus;
+  doc["mode"] = MODE_NAMES[appMode];
+  JsonObject s = doc["sw"].to<JsonObject>();
+  s["run"] = sw.run;
+  s["ms"] = swElapsed();
+  s["count"] = sw.lapCount;
+  JsonArray laps = s["laps"].to<JsonArray>();
+  for (uint8_t k = 0; k < min<uint8_t>(sw.lapCount, MAX_LAPS); k++) laps.add(sw.laps[k]);
+  JsonObject tm = doc["tm"].to<JsonObject>();
+  tm["run"] = tmr.run;
+  tm["total"] = tmr.total;
+  tm["left"] = timerLeft();
+  tm["ring"] = tmr.ring;
   JsonArray screens = doc["screens"].to<JsonArray>();
   for (uint8_t i = 0; i < cfg.count; i++) {
     JsonObject c = screens.add<JsonObject>();
@@ -983,6 +1194,9 @@ static void setupWeb() {
   addCommandRoute("/api/screen/add", "add");
   addCommandRoute("/api/screen/delete", "delete");
   addCommandRoute("/api/screen/view", "view");
+  addCommandRoute("/api/mode", "mode");
+  addCommandRoute("/api/sw", "sw");
+  addCommandRoute("/api/timer", "timer");
 
   // cloud link settings (local network only): {enabled, host, user, pass}; empty pass keeps the old one
   server.on("/api/cloud", HTTP_GET, sendCloud);
@@ -1050,7 +1264,13 @@ static void handleButton() {
       ESP.restart();
     }
   } else if (btnDownSince) {
-    if (!btnLongHandled && now - btnDownSince > 50) { nextScreenByButton(); stateDirty = true; } // short press
+    if (!btnLongHandled && now - btnDownSince > 50) { // short press: depends on the mode
+      if (tmr.ring) tmr.ring = false;
+      else if (appMode == M_STOPWATCH) swStartStop();
+      else if (appMode == M_TIMER) timerStartPause();
+      else nextScreenByButton();
+      stateDirty = true;
+    }
     btnDownSince = 0;
   }
 }
@@ -1102,15 +1322,21 @@ void loop() {
       }
     }
   }
+  if (timerTick()) stateDirty = true;
   cloudLoop();
 
   static unsigned long lastDraw = 0;
   static uint8_t lastShown = 255;
-  if (millis() - lastDraw > 200) {
+  unsigned long drawEvery = appMode == M_STOPWATCH && sw.run ? 100 : 200; // tenths need 10 frames/s
+  if (millis() - lastDraw >= drawEvery) {
     lastDraw = millis();
-    pickScreen();
-    if (shownScreen != lastShown) { lastShown = shownScreen; stateDirty = true; }
     updateDisplayStyle();
-    drawCityScreen(shownScreen);
+    if (appMode == M_STOPWATCH) drawStopwatch();
+    else if (appMode == M_TIMER) drawTimer();
+    else {
+      pickScreen();
+      if (shownScreen != lastShown) { lastShown = shownScreen; stateDirty = true; }
+      drawCityScreen(shownScreen);
+    }
   }
 }

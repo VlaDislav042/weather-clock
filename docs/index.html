@@ -40,6 +40,28 @@ button:disabled{opacity:.4;cursor:default}
 button.small{padding:6px 12px;font-size:.85rem}
 #login input[type=text],#login input[type=password],#cloudSection input[type=text],#cloudSection input[type=password]{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);margin-top:8px}
 #login .switch{margin-top:12px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:14px;position:sticky;top:6px;z-index:5}
+.tabs button{background:transparent;color:var(--muted);padding:10px 4px;font-size:.92rem}
+.tabs button.on{background:var(--accent);color:#fff}
+.center{text-align:center}
+.bigtime{font-size:3.4rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.02em;margin:10px 0 6px;line-height:1.1}
+.bigtime small{font-size:1.6rem;color:var(--muted);font-weight:600}
+.actions.centered{justify-content:center}
+button.big{padding:12px 20px;font-size:1.05rem;min-width:110px}
+.laps{margin:8px 0 0;padding-left:0;list-style:none;font-variant-numeric:tabular-nums}
+.laps li{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
+.laps li span:first-child{color:var(--muted)}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 4px}
+.bar span{display:block;height:100%;width:100%;background:var(--accent);transition:width .25s linear}
+.presets{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.presets button{background:var(--bg);color:var(--text);border:1px solid var(--line)}
+.custom{display:flex;gap:8px;align-items:flex-end;margin-top:12px;flex-wrap:wrap}
+.custom label{display:flex;flex-direction:column;font-size:.8rem;color:var(--muted);gap:4px}
+.custom input{font:inherit;width:68px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
+.ring{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--danger);color:#fff;border-radius:14px;padding:14px 16px;margin-bottom:14px;animation:pulse 1s infinite}
+.ring b{font-size:1.15rem}
+.ring button{background:#fff;color:var(--danger)}
+@keyframes pulse{50%{opacity:.75}}
 .about p{margin:8px 0}
 .about ul{margin:8px 0;padding-left:20px}
 .about li{margin:4px 0}
@@ -109,6 +131,65 @@ footer{color:var(--muted);font-size:.8rem;text-align:center;margin:8px 0 24px}
   </div>
 
   <div id="app">
+  <!-- the three modes; the chosen tab is also what the clock shows -->
+  <nav class="tabs" id="tabs">
+    <button data-mode="clock">🕒 Часовник</button>
+    <button data-mode="stopwatch">⏱️ Хронометър</button>
+    <button data-mode="timer">⏳ Таймер</button>
+  </nav>
+
+  <div id="ringBanner" class="ring" hidden>
+    <b>⏰ Времето изтече!</b>
+    <button class="primary" id="ringStop">Спри</button>
+  </div>
+
+  <!-- stopwatch -->
+  <div id="paneStopwatch" hidden>
+    <div class="card center">
+      <div class="label">Хронометър</div>
+      <div class="bigtime" id="swTime">00:00<small>.0</small></div>
+      <div class="actions centered">
+        <button class="primary big" id="swToggle">Старт</button>
+        <button class="big" id="swLap">Обиколка</button>
+        <button class="big danger" id="swReset">Нулирай</button>
+      </div>
+      <div class="hint">Бутонът на часовника: старт / стоп.</div>
+    </div>
+    <div class="card" id="swLapsCard" hidden>
+      <div class="label">Обиколки <small id="swLapsNote"></small></div>
+      <ol class="laps" id="swLaps"></ol>
+    </div>
+  </div>
+
+  <!-- timer -->
+  <div id="paneTimer" hidden>
+    <div class="card center">
+      <div class="label">Таймер</div>
+      <div class="bigtime" id="tmTime">05:00</div>
+      <div class="bar"><span id="tmBar"></span></div>
+      <div class="actions centered">
+        <button class="primary big" id="tmToggle">Старт</button>
+        <button class="big danger" id="tmReset">Нулирай</button>
+      </div>
+      <div class="hint">Бутонът на часовника: старт / пауза / спиране на сигнала.</div>
+    </div>
+    <div class="card">
+      <div class="label">Задай време</div>
+      <div class="presets" id="tmPresets">
+        <button data-sec="60">1 мин</button><button data-sec="180">3 мин</button><button data-sec="300">5 мин</button>
+        <button data-sec="600">10 мин</button><button data-sec="900">15 мин</button><button data-sec="1800">30 мин</button>
+      </div>
+      <div class="custom">
+        <label>ч <input type="number" id="tmH" min="0" max="23" value="0"></label>
+        <label>мин <input type="number" id="tmM" min="0" max="59" value="5"></label>
+        <label>сек <input type="number" id="tmS" min="0" max="59" value="0"></label>
+        <button id="tmSet">Задай</button>
+      </div>
+      <div class="msg" id="tmMsg"></div>
+    </div>
+  </div>
+
+  <div id="paneClock">
   <div class="card">
     <div class="label">Какво да показва екранът</div>
     <div class="seg" id="modes">
@@ -178,6 +259,7 @@ footer{color:var(--muted);font-size:.8rem;text-align:center;margin:8px 0 24px}
       <div class="msg" id="clMsg"></div>
     </div>
   </div>
+  </div><!-- /paneClock -->
   </div>
 
   <footer>Бутонът на часовника: кратко натискане показва следващия екран, задържане 3 сек отваря Wi-Fi настройката.<br>
@@ -223,7 +305,8 @@ const CLOUD = location.protocol === 'https:';
 const MQTT_JS = 'https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js';
 const MQTT_JS_SRI = 'sha384-u4uqeACkFcoKl57rBQJHVGDd1pqhW4w8X3WjTu1ZksPdxoLqdt34jpoNkJisE25W';
 const T = {state: 'weatherclock/state', online: 'weatherclock/online', cmd: 'weatherclock/cmd', reply: 'weatherclock/reply'};
-const OPS = {'/api/settings': 'settings', '/api/city': 'city', '/api/screen/add': 'add', '/api/screen/delete': 'delete', '/api/screen/view': 'view'};
+const OPS = {'/api/settings': 'settings', '/api/city': 'city', '/api/screen/add': 'add', '/api/screen/delete': 'delete',
+             '/api/screen/view': 'view', '/api/mode': 'mode', '/api/sw': 'sw', '/api/timer': 'timer'};
 let mq = null, cloudState = null, clockOnline = null;
 const pending = {};      // rid -> {resolve, reject, timer}
 let stateWaiters = [];   // resolved on the next state message
@@ -423,9 +506,70 @@ function buildScreens(n) {
   }
 }
 
+// ---- stopwatch + timer
+let shownState = null, stateAt = 0, viewMode = null, ringSeen = false;
+
+function fmt(ms, tenths) {
+  ms = Math.max(0, ms);
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = s % 60;
+  const p = n => String(n).padStart(2, '0');
+  const main = h ? h + ':' + p(m) + ':' + p(sec) : p(Math.floor(s / 60)) + ':' + p(sec);
+  return tenths ? main + '<small>.' + Math.floor(ms / 100) % 10 + '</small>' : main;
+}
+
+// values move on between state updates, computed from the last snapshot
+function swNow() { return state.sw.ms + (state.sw.run ? performance.now() - stateAt : 0); }
+function tmNow() { return Math.max(0, state.tm.left - (state.tm.run ? performance.now() - stateAt : 0)); }
+
+function showMode(mode) {
+  viewMode = mode;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  $('#paneClock').hidden = mode !== 'clock';
+  $('#paneStopwatch').hidden = mode !== 'stopwatch';
+  $('#paneTimer').hidden = mode !== 'timer';
+}
+
+function tick() {
+  if (!state || !state.sw) return;
+  $('#swTime').innerHTML = fmt(swNow(), true);
+  const left = tmNow();
+  $('#tmTime').textContent = fmt(state.tm.run ? left + 999 : left, false);
+  $('#tmBar').style.width = (state.tm.total ? 100 * left / state.tm.total : 0) + '%';
+}
+
+function renderModes() {
+  if (!state.sw) return;
+  if (state !== shownState) { shownState = state; stateAt = performance.now(); }
+  showMode(state.mode);
+
+  const s = state.sw;
+  $('#swToggle').textContent = s.run ? 'Стоп' : (s.ms > 0 ? 'Продължи' : 'Старт');
+  $('#swLap').disabled = !s.run;
+  $('#swReset').disabled = s.run || s.ms === 0;
+  $('#swLapsCard').hidden = !s.count;
+  if (s.count) {
+    const first = s.count - s.laps.length + 1;
+    $('#swLapsNote').textContent = s.count > s.laps.length ? '(последните ' + s.laps.length + ')' : '';
+    $('#swLaps').innerHTML = s.laps.map((total, k) => {
+      const split = k > 0 ? total - s.laps[k - 1] : (first === 1 ? total : null);
+      return '<li><span>№ ' + (first + k) + '</span><span>' + (split === null ? '—' : fmt(split, true)) +
+             '</span><span>' + fmt(total, true) + '</span></li>';
+    }).reverse().join('');
+  }
+
+  const t = state.tm;
+  $('#tmToggle').textContent = t.run ? 'Пауза' : (t.left === 0 ? 'Отначало' : (t.left < t.total ? 'Продължи' : 'Старт'));
+  $('#tmReset').disabled = !t.run && t.left === t.total;
+  $('#ringBanner').hidden = !t.ring;
+  if (t.ring && !ringSeen) { try { navigator.vibrate && navigator.vibrate([400, 200, 400, 200, 400]); } catch (e) {} }
+  ringSeen = t.ring;
+  tick();
+}
+
 function render() {
   if (!state) return;
   const n = state.screens.length;
+  renderModes();
   $('#status').textContent = statusText();
   $('#count').textContent = n + ' от ' + state.max;
   if (document.querySelectorAll('#screens > .card').length !== n) buildScreens(n);
@@ -515,8 +659,27 @@ $('#h12').onchange = () => act(() => api('/api/settings', {h12: $('#h12').checke
 $('#addBtn').onclick = () => toggleSearch($('#addSearch'));
 wireSearch($('#addSearch'), async c => { state = await api('/api/screen/add', c); render(); });
 
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  showMode(b.dataset.mode); // switch right away, the clock follows
+  act(() => api('/api/mode', {mode: b.dataset.mode}));
+});
+$('#swToggle').onclick = () => act(() => api('/api/sw', {action: 'toggle'}));
+$('#swLap').onclick = () => act(() => api('/api/sw', {action: 'lap'}));
+$('#swReset').onclick = () => act(() => api('/api/sw', {action: 'reset'}));
+$('#tmToggle').onclick = () => act(() => api('/api/timer', {action: 'toggle'}));
+$('#tmReset').onclick = () => act(() => api('/api/timer', {action: 'reset'}));
+$('#ringStop').onclick = () => act(() => api('/api/timer', {action: 'dismiss'}));
+document.querySelectorAll('#tmPresets button').forEach(b => b.onclick = () => act(() => api('/api/timer', {action: 'set', sec: +b.dataset.sec})));
+$('#tmSet').onclick = () => {
+  const sec = (+$('#tmH').value || 0) * 3600 + (+$('#tmM').value || 0) * 60 + (+$('#tmS').value || 0);
+  if (sec < 1 || sec > 86400) { $('#tmMsg').className = 'msg err'; $('#tmMsg').textContent = 'Между 1 секунда и 24 часа.'; return; }
+  $('#tmMsg').textContent = '';
+  act(() => api('/api/timer', {action: 'set', sec}));
+};
+setInterval(tick, 100);
+
 if (CLOUD) {
-  $('#lgGo').onclick = () => cloudConnect({host: $('#lgHost').value, user: $('#lgUser').value, pass: $('#lgPass').value}, $('#lgRemember').checked);
+  $('#lgGo').onclick =() => cloudConnect({host: $('#lgHost').value, user: $('#lgUser').value, pass: $('#lgPass').value}, $('#lgRemember').checked);
   $('#lgPass').onkeydown = e => { if (e.key === 'Enter') $('#lgGo').click(); };
   $('#logout').onclick = () => { store.clear(); if (mq) mq.end(true); mq = null; cloudState = null; $('#lgPass').value = ''; showLogin(); };
   const saved = store.get();
