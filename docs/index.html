@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0f1720">
-<title>Часовник</title>
+<title>Weather Clock HU-061 – контролен панел</title>
+<meta name="description" content="Контролен панел с отворен код за самоделен часовник с времето (комплект HU-061, ESP8266). Свързва се само с MQTT брокера на собственика. Изходен код: github.com/VlaDislav042/weather-clock">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%231677d2'/%3E%3Cpath d='M16 8v8l5 3' stroke='%23fff' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 :root{--bg:#f3f5f8;--card:#fff;--text:#16202b;--muted:#66707c;--line:#e2e6eb;--accent:#1677d2;--accent-soft:#e6f0fb;--danger:#d23b3b;--danger-soft:#fbeaea}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1720;--card:#18222d;--text:#e8edf2;--muted:#94a0ad;--line:#2a3643;--accent:#4ea3f0;--accent-soft:#1d3247;--danger:#ff6b6b;--danger-soft:#3a2024}}
@@ -37,6 +40,10 @@ button:disabled{opacity:.4;cursor:default}
 button.small{padding:6px 12px;font-size:.85rem}
 #login input[type=text],#login input[type=password],#cloudSection input[type=text],#cloudSection input[type=password]{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);margin-top:8px}
 #login .switch{margin-top:12px}
+.about p{margin:8px 0}
+.about ul{margin:8px 0;padding-left:20px}
+.about li{margin:4px 0}
+a{color:var(--accent)}
 input[type=search]{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
 .search{margin-top:12px;display:none}
 .search.open{display:block}
@@ -75,18 +82,29 @@ footer{color:var(--muted);font-size:.8rem;text-align:center;margin:8px 0 24px}
 </head>
 <body>
 <main>
-  <h1>Часовник</h1>
-  <div class="sub row"><span id="status">Зареждане…</span><button id="logout" class="small" hidden>Изход</button></div>
+  <h1>Weather Clock HU-061</h1>
+  <div class="sub row"><span id="status">Зареждане…</span><button id="logout" class="small" hidden>Прекъсни</button></div>
 
-  <!-- cloud mode (GitHub Pages): sign in to the MQTT broker -->
+  <!-- cloud mode (GitHub Pages): what this page is, then the connection to the owner's MQTT broker -->
+  <div class="card about" id="about" hidden>
+    <div class="label">Какво е това</div>
+    <p>Контролен панел за <b>самоделен часовник с времето</b> (комплект HU-061 с чип ESP8266 и малък OLED екран). Проект с отворен код за лична употреба.</p>
+    <ul>
+      <li>Страницата <b>не събира данни</b> и няма сървър: всичко работи в браузъра ти.</li>
+      <li>Свързва се само с <b>MQTT брокера, който ти посочиш</b>, за да говори с твоя часовник.</li>
+      <li>Нямаш часовник от този проект? Тази страница не ти трябва.</li>
+    </ul>
+    <p class="hint">Изходен код и инструкции: <a href="https://github.com/VlaDislav042/weather-clock" rel="noopener">github.com/VlaDislav042/weather-clock</a></p>
+  </div>
+
   <div class="card" id="login" hidden>
-    <div class="label">Вход в облака</div>
-    <p class="hint">Данните за EMQX Cloud (потребителят за приложението). Пазят се само в този браузър.</p>
-    <input type="text" id="lgHost" placeholder="Адрес, напр. abc123.ala.eu-central-1.emqxsl.com" autocomplete="url" spellcheck="false">
-    <input type="text" id="lgUser" placeholder="Потребител" autocomplete="username" spellcheck="false">
-    <input type="password" id="lgPass" placeholder="Парола" autocomplete="current-password">
+    <div class="label">Връзка с часовника</div>
+    <p class="hint">Адресът на твоя MQTT брокер (EMQX Cloud) и потребителят, който си създал там за това приложение. Не е акаунт в Google, GitHub или друга услуга. Данните остават само в този браузър.</p>
+    <input type="text" id="lgHost" placeholder="Адрес на MQTT брокера, напр. abc123.ala.eu-central-1.emqxsl.com" autocomplete="off" spellcheck="false">
+    <input type="text" id="lgUser" placeholder="MQTT потребител" autocomplete="off" spellcheck="false">
+    <input type="password" id="lgPass" placeholder="MQTT парола" autocomplete="off">
     <label class="switch"><span>Запомни на това устройство</span><input type="checkbox" class="tg" id="lgRemember" checked></label>
-    <div class="actions"><button class="primary" id="lgGo">Вход</button></div>
+    <div class="actions"><button class="primary" id="lgGo">Свържи с часовника</button></div>
     <div class="msg" id="lgMsg"></div>
   </div>
 
@@ -162,7 +180,8 @@ footer{color:var(--muted);font-size:.8rem;text-align:center;margin:8px 0 24px}
   </div>
   </div>
 
-  <footer>Бутонът на часовника: кратко натискане показва следващия екран, задържане 3 сек отваря Wi-Fi настройката.</footer>
+  <footer>Бутонът на часовника: кратко натискане показва следващия екран, задържане 3 сек отваря Wi-Fi настройката.<br>
+    Weather Clock HU-061 · отворен код: <a href="https://github.com/VlaDislav042/weather-clock" rel="noopener">GitHub</a></footer>
 </main>
 
 <template id="screenTpl">
@@ -267,10 +286,11 @@ const store = {
 };
 
 function showLogin(message) {
+  $('#about').hidden = false;
   $('#login').hidden = false;
   $('#app').hidden = true;
   $('#logout').hidden = true;
-  $('#status').textContent = 'Управление през облака';
+  $('#status').textContent = 'Контролен панел · управление през интернет';
   $('#lgMsg').className = message ? 'msg err' : 'msg';
   $('#lgMsg').textContent = message || '';
   const saved = store.get();
@@ -297,6 +317,7 @@ async function cloudConnect(creds, remember) {
     first = false;
     store.set({host: port === '8084' ? host : host + ':' + port, user: creds.user.trim(), pass: creds.pass}, remember);
     client.subscribe([T.state, T.online, T.reply], {qos: 1});
+    $('#about').hidden = true;
     $('#login').hidden = true;
     $('#app').hidden = false;
     $('#logout').hidden = false;
